@@ -1,0 +1,34 @@
+{
+    "name": "100yuristov/sto-core-client",
+    "description": "API client for 100 Yuristov Core service",
+    "require": {
+        "php": "^8.4",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5",
+        "php-http/mock-client": "^1.0",
+        "nyholm/psr7": "^1.8"
+    },
+    "suggest": {
+        "php-http/discovery": "Auto-discover installed PSR-18 clients",
+        "guzzlehttp/guzzle": "Popular PSR-18 compatible HTTP client",
+        "symfony/http-client": "Symfony PSR-18 HTTP client"
+    },
+    "autoload": {
+        "psr-4": {
+            "StoCore\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "StoCore\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    }
+}
