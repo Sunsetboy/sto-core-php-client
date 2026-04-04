@@ -103,6 +103,41 @@ try {
 | `price` | int | нет | Цена в копейках (по умолчанию 0) |
 | `currency` | string | нет | Валюта (по умолчанию `RUB`) |
 
+## Обновление вопроса
+
+```php
+use StoCore\UpdateQuestionRequest;
+use StoCore\Exception\ApiException;
+
+$request = new UpdateQuestionRequest(
+    text:       'Обновлённый текст вопроса',
+    authorName: 'Иван',
+    price:      2000,   // в копейках
+    currency:   'RUB',
+);
+
+try {
+    $question = $client->updateQuestion('123', $request);
+
+    echo $question->id;   // ID вопроса в ядре
+    echo $question->text; // обновлённый текст
+} catch (ApiException $e) {
+    echo $e->getMessage();        // текст ошибки от API
+    echo $e->getHttpStatusCode(); // HTTP статус
+}
+```
+
+Первый аргумент `updateQuestion()` — `external_id` вопроса на вашем сайте (тот же, что передавался при создании).
+
+### Параметры UpdateQuestionRequest
+
+| Параметр | Тип | Обязательный | Описание |
+|---|---|---|---|
+| `text` | string | да | Текст вопроса |
+| `authorName` | string | нет | Имя автора |
+| `price` | int | нет | Цена в копейках (по умолчанию 0) |
+| `currency` | string | нет | Валюта (по умолчанию `RUB`) |
+
 ## Обработка ошибок
 
 Все ошибки API выбрасывают `StoCore\Exception\ApiException`:
@@ -110,5 +145,6 @@ try {
 | HTTP статус | Причина |
 |---|---|
 | 401 | Неверный `api_key` или подпись |
-| 409 | Вопрос с таким `external_id` уже существует |
+| 404 | Вопрос с таким `external_id` не найден (только для `updateQuestion`) |
+| 409 | Вопрос с таким `external_id` уже существует (только для `createQuestion`) |
 | 500 | Внутренняя ошибка ядра |

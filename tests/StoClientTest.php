@@ -11,6 +11,7 @@ use StoCore\CreateQuestionRequest;
 use StoCore\Exception\ApiException;
 use StoCore\QuestionResponse;
 use StoCore\StoClient;
+use StoCore\UpdateQuestionRequest;
 
 class StoClientTest extends TestCase
 {
@@ -166,6 +167,93 @@ class StoClientTest extends TestCase
         }
     }
 
+    // --- updateQuestion ---
+
+    public function test_updateQuestion_returns_QuestionResponse_on_success(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+
+        $response = $this->sdk->updateQuestion('123', $this->validUpdateRequest());
+
+        $this->assertInstanceOf(QuestionResponse::class, $response);
+        $this->assertSame(42, $response->id);
+    }
+
+    public function test_updateQuestion_puts_to_correct_endpoint(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+        $this->sdk->updateQuestion('123', $this->validUpdateRequest());
+
+        $request = $this->httpClient->getLastRequest();
+        $this->assertSame('PUT', $request->getMethod());
+        $this->assertStringEndsWith('/api/v1/questions/123', (string) $request->getUri());
+    }
+
+    public function test_updateQuestion_encodes_external_id_in_url(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+        $this->sdk->updateQuestion('id/with spaces', $this->validUpdateRequest());
+
+        $uri = (string) $this->httpClient->getLastRequest()->getUri();
+        $this->assertStringEndsWith('/api/v1/questions/id%2Fwith%20spaces', $uri);
+    }
+
+    public function test_updateQuestion_sends_api_key_header(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+        $this->sdk->updateQuestion('123', $this->validUpdateRequest());
+
+        $this->assertSame('test-api-key', $this->httpClient->getLastRequest()->getHeaderLine('X-Api-Key'));
+    }
+
+    public function test_updateQuestion_signature_is_valid_hmac_of_body(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+        $this->sdk->updateQuestion('123', $this->validUpdateRequest());
+
+        $request = $this->httpClient->getLastRequest();
+        $body = (string) $request->getBody();
+        $expected = hash_hmac('sha256', $body, 'test-api-secret');
+
+        $this->assertSame($expected, $request->getHeaderLine('X-Signature'));
+    }
+
+    public function test_updateQuestion_sends_all_fields_in_body(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: json_encode($this->questionData())));
+        $this->sdk->updateQuestion('123', new UpdateQuestionRequest(
+            text:       'Обновлённый текст вопроса',
+            authorName: 'Пётр',
+            price:      5000,
+            currency:   'RUB',
+        ));
+
+        $body = json_decode((string) $this->httpClient->getLastRequest()->getBody(), true);
+
+        $this->assertSame('Обновлённый текст вопроса', $body['text']);
+        $this->assertSame('Пётр', $body['author_name']);
+        $this->assertSame(5000, $body['price']);
+        $this->assertSame('RUB', $body['currency']);
+        $this->assertArrayNotHasKey('external_id', $body);
+    }
+
+    public function test_updateQuestion_throws_ApiException_on_http_404(): void
+    {
+        $this->httpClient->addResponse(new Response(404, body: json_encode(['error' => 'question not found'])));
+
+        $this->expectException(ApiException::class);
+        $this->expectExceptionMessage('question not found');
+        $this->sdk->updateQuestion('999', $this->validUpdateRequest());
+    }
+
+    public function test_updateQuestion_throws_ApiException_on_invalid_json(): void
+    {
+        $this->httpClient->addResponse(new Response(200, body: 'not json'));
+
+        $this->expectException(ApiException::class);
+        $this->sdk->updateQuestion('123', $this->validUpdateRequest());
+    }
+
     // --- Helpers ---
 
     private function validRequest(): CreateQuestionRequest
@@ -195,5 +283,14 @@ class StoClientTest extends TestCase
     private function queueSuccessResponse(): void
     {
         $this->httpClient->addResponse(new Response(201, body: json_encode($this->questionData())));
+    }
+
+    private function validUpdateRequest(): UpdateQuestionRequest
+    {
+        return new UpdateQuestionRequest(
+            text:       'Как расторгнуть договор?',
+            authorName: 'Иван',
+            price:      1000,
+        );
     }
 }

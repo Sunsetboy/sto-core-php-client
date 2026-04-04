@@ -50,6 +50,36 @@ class StoClient
         return QuestionResponse::fromArray($data);
     }
 
+    /**
+     * @throws ApiException
+     * @throws \Psr\Http\Client\ClientExceptionInterface
+     */
+    public function updateQuestion(string $externalId, UpdateQuestionRequest $question): QuestionResponse
+    {
+        $body = json_encode($question->toArray());
+
+        $request = $this->requestFactory
+            ->createRequest('PUT', rtrim($this->baseUrl, '/') . '/api/v1/questions/' . rawurlencode($externalId))
+            ->withHeader('Content-Type', 'application/json')
+            ->withHeader('X-Api-Key', $this->apiKey)
+            ->withHeader('X-Signature', $this->sign($body))
+            ->withBody($this->streamFactory->createStream($body));
+
+        $response = $this->httpClient->sendRequest($request);
+
+        try {
+            $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new ApiException('Invalid JSON response from API', $response->getStatusCode(), $e);
+        }
+
+        if ($response->getStatusCode() >= 400) {
+            throw new ApiException($data['error'] ?? 'API error', $response->getStatusCode());
+        }
+
+        return QuestionResponse::fromArray($data);
+    }
+
     private function sign(string $body): string
     {
         return hash_hmac('sha256', $body, $this->apiSecret);
